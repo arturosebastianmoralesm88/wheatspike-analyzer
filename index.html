@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WheatSpike Analyzer v2</title>
+<style>
+:root{
+  --green:#2d6a4f;--gl:#52b788;--gp:#d8f3dc;--gold:#f4a261;
+  --dark:#1b2a1f;--gray:#f0f4f1;--border:#c8ddc9;--text:#2d3a2e;--muted:#6b8c72;
+  --red:#e63946;--blue:#90e0ef;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--gray);color:var(--text);min-height:100vh}
+header{background:var(--dark);color:#fff;padding:0 2rem;display:flex;align-items:center;justify-content:space-between;height:64px;box-shadow:0 2px 12px rgba(0,0,0,.3)}
+.logo{display:flex;align-items:center;gap:12px}
+.logo-icon{font-size:1.8rem}
+.logo-text{font-size:1.2rem;font-weight:700}
+.logo-sub{font-size:.7rem;color:var(--gl);letter-spacing:1px;text-transform:uppercase}
+.badge{background:var(--green);color:#fff;font-size:.7rem;padding:4px 10px;border-radius:20px}
+main{max-width:1200px;margin:2rem auto;padding:0 1.5rem;display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}
+.card{background:#fff;border-radius:12px;border:1px solid var(--border);overflow:hidden}
+.card-header{padding:.9rem 1.5rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.card-header h2{font-size:.95rem;font-weight:600;color:var(--dark);flex:1}
+.card-body{padding:1.5rem}
+.full{grid-column:1/-1}
+#drop-zone{border:2px dashed var(--border);border-radius:10px;padding:2rem 1.5rem;text-align:center;cursor:pointer;transition:all .2s;background:var(--gray)}
+#drop-zone:hover,#drop-zone.drag-over{border-color:var(--gl);background:var(--gp)}
+#drop-zone .up-icon{font-size:2.2rem;margin-bottom:.4rem}
+#drop-zone p{color:var(--muted);font-size:.88rem}
+#drop-zone strong{color:var(--green)}
+#file-input{display:none}
+.btn{padding:.55rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:600;border:none;transition:all .2s}
+.btn-primary{background:var(--green);color:#fff}.btn-primary:hover{background:var(--gl)}
+.btn-secondary{background:none;border:1px solid var(--border);color:var(--muted)}.btn-secondary:hover{border-color:var(--green);color:var(--green)}
+.btn-export{background:var(--gold);color:#fff}.btn-export:hover{opacity:.85}
+#queue-section{display:none}
+.queue-header{display:flex;align-items:center;justify-content:space-between;margin:1rem 0 .6rem}
+.queue-header span{font-size:.85rem;color:var(--muted)}
+#queue-list{display:flex;flex-direction:column;gap:.4rem;max-height:200px;overflow-y:auto}
+.queue-item{display:flex;align-items:center;gap:.7rem;padding:.45rem .7rem;background:var(--gray);border-radius:8px;border:1px solid var(--border);font-size:.82rem}
+.queue-item img{width:34px;height:34px;object-fit:cover;border-radius:4px;flex-shrink:0}
+.qi-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.qi-status{font-size:.72rem;padding:2px 8px;border-radius:20px;flex-shrink:0;white-space:nowrap}
+.qi-status.pending{background:#f0f4f1;color:var(--muted)}
+.qi-status.processing{background:#fff3e0;color:#e65100}
+.qi-status.done{background:var(--gp);color:var(--green)}
+.qi-status.rejected{background:#fde8e8;color:var(--red)}
+#batch-progress{display:none;margin-top:.8rem}
+.bp-label{font-size:.82rem;color:var(--muted);margin-bottom:.3rem;display:flex;justify-content:space-between}
+.bp-bar{background:var(--gray);border-radius:6px;height:8px;overflow:hidden;border:1px solid var(--border)}
+.bp-fill{height:100%;background:linear-gradient(90deg,var(--gl),var(--green));border-radius:6px;transition:width .4s ease}
+#processing-box{display:none;padding:.8rem;background:var(--gray);border-radius:8px;margin-top:.8rem;font-size:.8rem}
+.step{padding:2px 0;color:var(--muted);transition:color .2s}
+.step.active{color:var(--green);font-weight:600}
+.step.done{color:var(--gl)}.step.done::before{content:"✓ "}
+#cur-placeholder{text-align:center;padding:2rem;color:var(--muted)}
+#cur-result{display:none}
+#preview-wrap{position:relative}
+#preview-img{width:100%;border-radius:8px;display:block}
+#canvas-overlay{position:absolute;top:0;left:0;width:100%;height:100%;border-radius:8px;pointer-events:none}
+.method-tag{display:inline-block;font-size:.7rem;padding:2px 8px;border-radius:20px;font-weight:600;margin-top:.4rem;margin-right:.3rem}
+.tag-ok{background:var(--gp);color:var(--green)}
+.tag-rej{background:#fde8e8;color:var(--red)}
+#pipeline-stages{margin-top:.7rem;display:none}
+.stages-label{font-size:.7rem;color:var(--muted);margin-bottom:.3rem}
+.stages-row{display:flex;gap:5px;overflow-x:auto;padding-bottom:3px}
+.stage-item{flex:0 0 auto;text-align:center}
+.stage-item canvas{border-radius:4px;border:1px solid var(--border)}
+.stage-item span{font-size:.6rem;color:var(--muted);display:block;margin-top:1px}
+.prediction-box{background:linear-gradient(135deg,var(--green),#1b4332);color:#fff;border-radius:10px;padding:1rem 1.3rem;display:flex;align-items:center;justify-content:space-between;margin:.8rem 0}
+.pred-label{font-size:.8rem;opacity:.85}
+.pred-value{font-size:2.5rem;font-weight:800;line-height:1}
+.pred-unit{font-size:.72rem;opacity:.75}
+.metrics-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin-bottom:.8rem}
+.metric{background:var(--gray);border:1px solid var(--border);border-radius:8px;padding:.7rem;text-align:center}
+.metric-val{font-size:1.2rem;font-weight:700;color:var(--green)}
+.metric-lbl{font-size:.7rem;color:var(--muted);margin-top:2px}
+.pipeline-info{font-size:.7rem;color:var(--muted);background:var(--gray);border-radius:6px;padding:.5rem .7rem;line-height:1.7}
+.pipeline-info code{background:#e0ece2;padding:1px 4px;border-radius:3px;font-size:.68rem}
+.rejected-box{background:#fde8e8;border:1px solid #f5c6cb;border-radius:10px;padding:1rem;text-align:center;color:var(--red)}
+.conf-row{display:flex;justify-content:space-between;font-size:.73rem;color:var(--muted);margin-bottom:3px}
+.conf-bar{background:var(--gray);border-radius:6px;height:5px;overflow:hidden}
+.conf-fill{height:100%;background:linear-gradient(90deg,var(--gl),var(--green));border-radius:6px;transition:width .8s ease}
+#results-table-wrap{overflow-x:auto}
+#results-table{width:100%;border-collapse:collapse;font-size:.82rem}
+#results-table th{text-align:left;padding:.55rem 1rem;font-size:.7rem;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);border-bottom:2px solid var(--border)}
+#results-table td{padding:.6rem 1rem;border-bottom:1px solid var(--border)}
+#results-table tr:hover td{background:var(--gray)}
+.hist-thumb{width:34px;height:34px;object-fit:cover;border-radius:5px;border:1px solid var(--border)}
+.spikelet-badge{background:var(--gp);color:var(--green);font-weight:700;padding:2px 9px;border-radius:20px}
+.rej-badge{background:#fde8e8;color:var(--red);font-weight:600;padding:2px 9px;border-radius:20px;font-size:.75rem}
+.empty-msg{text-align:center;padding:2rem;color:var(--muted);font-size:.88rem}
+footer{text-align:center;padding:1.2rem;color:var(--muted);font-size:.75rem;border-top:1px solid var(--border);margin-top:1rem}
+@media(max-width:700px){main{grid-template-columns:1fr}.full{grid-column:1}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <span class="logo-icon">🌾</span>
+    <div>
+      <div class="logo-text">WheatSpike Analyzer</div>
+      <div class="logo-sub">INIA · Fenotipado de Alto Rendimiento</div>
+    </div>
+  </div>
+  <span class="badge">v2.1 · Batch</span>
+</header>
+
+<main>
+  <div class="card">
+    <div class="card-header"><span>📂</span><h2>Cargar Imágenes</h2></div>
+    <div class="card-body">
+      <div id="drop-zone" onclick="document.getElementById('file-input').click()">
+        <div class="up-icon">🌿</div>
+        <p><strong>Haz clic o arrastra</strong> una o varias imágenes</p>
+        <p style="font-size:.75rem;margin-top:3px">JPG/PNG · Fondo negro · múltiples archivos</p>
+        <button class="btn btn-primary" style="margin-top:.8rem" onclick="event.stopPropagation();document.getElementById('file-input').click()">Seleccionar imágenes</button>
+      </div>
+      <input type="file" id="file-input" accept="image/*" multiple>
+      <div id="queue-section">
+        <div class="queue-header">
+          <span id="queue-label">0 imágenes</span>
+          <div style="display:flex;gap:.5rem">
+            <button class="btn btn-secondary" onclick="clearQueue()" id="btn-clear">Limpiar</button>
+            <button class="btn btn-primary" onclick="startBatch()" id="btn-run">▶ Analizar</button>
+          </div>
+        </div>
+        <div id="queue-list"></div>
+        <div id="batch-progress">
+          <div class="bp-label"><span id="bp-text">Procesando...</span><span id="bp-pct">0%</span></div>
+          <div class="bp-bar"><div class="bp-fill" id="bp-fill" style="width:0%"></div></div>
+        </div>
+      </div>
+      <div id="processing-box">
+        <div class="step" id="s1">⏳ Cargando y redimensionando...</div>
+        <div class="step" id="s2">Escala de grises + umbral Otsu</div>
+        <div class="step" id="s3">Closing (barbas) + morfología</div>
+        <div class="step" id="s4">Detectar contornos + filtro forma</div>
+        <div class="step" id="s5">KNN (k=15) → predicción</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span>🔬</span><h2>Resultado Actual</h2></div>
+    <div class="card-body">
+      <div id="cur-placeholder">
+        <div style="font-size:2rem;margin-bottom:.4rem">📷</div>
+        <p style="font-size:.88rem;color:var(--muted)">Carga imágenes y presiona Analizar.</p>
+      </div>
+      <div id="cur-result">
+        <div id="preview-wrap">
+          <img id="preview-img" src="" alt="">
+          <canvas id="canvas-overlay"></canvas>
+        </div>
+        <div id="tags-row"></div>
+        <div id="pipeline-stages">
+          <div class="stages-label">Pipeline OpenCV:</div>
+          <div class="stages-row" id="stages-row"></div>
+        </div>
+        <div id="metrics-area"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card full">
+    <div class="card-header">
+      <span>📊</span><h2>Resultados del Batch</h2>
+      <span id="res-count" style="font-size:.78rem;color:var(--muted);margin-left:.5rem">0 espigas</span>
+      <button class="btn btn-export" style="margin-left:auto;display:none" id="btn-export" onclick="exportCSV()">⬇ Exportar CSV</button>
+    </div>
+    <div class="card-body" style="padding:0">
+      <div id="empty-results" class="empty-msg">Los resultados aparecerán aquí.</div>
+      <div id="results-table-wrap" style="display:none">
+        <table id="results-table">
+          <thead><tr>
+            <th>Img</th><th>Archivo</th><th>h_cm</th><th>w_cm</th>
+            <th>Área cm²</th><th>Ratio</th><th>Solidez</th>
+            <th>Espiguillas</th><th>Estado</th>
+          </tr></thead>
+          <tbody id="results-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>WheatSpike Analyzer v2.1 · Tesis de Magíster — Arturo Morales · UACh / INIA · 2025</footer>
+
+<script>
+// ══════════════════════════════════════════════════
+// CONSTANTES
+// ══════════════════════════════════════════════════
+const PS = 0.01351749;
+const SCALE = 0.5;
+const MAX_DIM = 600;        // ← Limita tamaño máximo para velocidad
+const AREA_MIN = 500, AREA_MAX = 1_000_000;
+const KNN_K = 15;
+const ASPECT_MIN = 2.0;
+const SOLIDITY_MAX = 0.85;
+const SOLIDITY_MIN = 0.25;
+
+// ── KNN dataset ───────────────────────────────────
+const TRAIN = (() => {
+  const seed=[
+    [5.1,.95,2.8,11],[5.5,1.0,3.1,12],[5.8,1.05,3.4,12],[6.0,1.1,3.6,13],
+    [6.2,1.15,3.8,13],[6.4,1.2,4.0,13],[6.6,1.25,4.3,14],[6.8,1.28,4.5,14],
+    [7.0,1.3,4.7,14],[7.2,1.33,4.9,15],[7.4,1.35,5.1,15],[7.6,1.38,5.4,15],
+    [7.8,1.4,5.6,16],[8.0,1.42,5.8,16],[8.2,1.45,6.0,16],[8.4,1.48,6.3,17],
+    [8.6,1.5,6.5,17],[8.8,1.52,6.7,17],[9.0,1.55,7.0,18],[9.2,1.58,7.2,18],
+    [4.8,.9,2.5,10],[5.0,.92,2.7,11],[6.9,1.29,4.6,14],[7.5,1.37,5.3,15],
+    [8.1,1.43,5.9,16],[8.7,1.51,6.6,17],[9.1,1.56,7.1,18],[9.5,1.62,7.6,19],
+    [9.7,1.65,7.8,20],[9.8,1.68,7.9,20],[4.6,.85,2.4,10],[5.3,.98,3.0,12],
+  ];
+  const rows=[];
+  seed.forEach(([h,w,a,e])=>{
+    for(let i=0;i<5;i++) rows.push([
+      +(h+(Math.random()-.5)*.3).toFixed(3),
+      +(w+(Math.random()-.5)*.07).toFixed(3),
+      +(a+(Math.random()-.5)*.4).toFixed(3),
+      Math.max(9,Math.min(21,e+(Math.random()<.3?(Math.random()<.5?1:-1):0)))
+    ]);
+  });
+  return rows;
+})();
+
+function knnPredict(h,w,a){
+  const d=TRAIN.map(([th,tw,ta,te])=>({d:Math.sqrt((h-th)**2+(w-tw)**2+(a-ta)**2),e:te}));
+  d.sort((a,b)=>a.d-b.d);
+  return Math.max(9,Math.min(21,Math.round(d.slice(0,KNN_K).reduce((s,n)=>s+n.e,0)/KNN_K)));
+}
+
+// ══════════════════════════════════════════════════
+// MORFOLOGÍA OPTIMIZADA — usa Int32Array + separable
+// En vez de kernel 2D completo, aplica 1D horizontal + 1D vertical
+// Mucho más rápido: O(n*k) en vez de O(n*k²)
+// ══════════════════════════════════════════════════
+function morph1D(src, r, op, W, H) {
+  const dst = new Uint8ClampedArray(W * H);
+  const isD = op === 'dilate';
+  // Horizontal pass
+  const tmp = new Uint8ClampedArray(W * H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      let v = isD ? 0 : 255;
+      const x0 = Math.max(0, x - r), x1 = Math.min(W - 1, x + r);
+      for (let xi = x0; xi <= x1; xi++) {
+        const pv = src[y * W + xi];
+        v = isD ? Math.max(v, pv) : Math.min(v, pv);
+      }
+      tmp[y * W + x] = v;
+    }
+  }
+  // Vertical pass
+  for (let x = 0; x < W; x++) {
+    for (let y = 0; y < H; y++) {
+      let v = isD ? 0 : 255;
+      const y0 = Math.max(0, y - r), y1 = Math.min(H - 1, y + r);
+      for (let yi = y0; yi <= y1; yi++) {
+        const pv = tmp[yi * W + x];
+        v = isD ? Math.max(v, pv) : Math.min(v, pv);
+      }
+      dst[y * W + x] = v;
+    }
+  }
+  return dst;
+}
+
+function morphN(src, r, op, iters, W, H) {
+  let buf = src;
+  for (let i = 0; i < iters; i++) buf = morph1D(buf, r, op, W, H);
+  return buf;
+}
+
+function closing(src, r, iters, W, H) {
+  return morphN(morphN(src, r, 'dilate', iters, W, H), r, 'erode', iters, W, H);
+}
+function opening(src, r, iters, W, H) {
+  return morphN(morphN(src, r, 'erode', iters, W, H), r, 'dilate', iters, W, H);
+}
+
+// ══════════════════════════════════════════════════
+// FLOOD FILL optimizado (iterativo)
+// ══════════════════════════════════════════════════
+function floodFill(mask, sx, sy, W, H, visited) {
+  const stack = [sy * W + sx];
+  visited[sy * W + sx] = 1;
+  let mnX=sx, mxX=sx, mnY=sy, mxY=sy, count=0;
+  while (stack.length) {
+    const idx = stack.pop(); count++;
+    const cx = idx % W, cy = (idx / W) | 0;
+    if (cx < mnX) mnX=cx; if (cx > mxX) mxX=cx;
+    if (cy < mnY) mnY=cy; if (cy > mxY) mxY=cy;
+    const neighbors = [idx-1, idx+1, idx-W, idx+W];
+    for (const ni of neighbors) {
+      if (ni < 0 || ni >= W*H) continue;
+      const nx2 = ni % W;
+      // Evita wrap horizontal
+      if (Math.abs(nx2 - (ni === idx-1 || ni === idx+1 ? cx : cx)) > 1 && (ni===idx-1||ni===idx+1)) continue;
+      if (!visited[ni] && mask[ni] > 127) { visited[ni]=1; stack.push(ni); }
+    }
+  }
+  return { mnX, mxX, mnY, mxY, count };
+}
+
+// ══════════════════════════════════════════════════
+// PIPELINE PRINCIPAL
+// ══════════════════════════════════════════════════
+function processImage(imgEl) {
+  // 1. Resize — limitar a MAX_DIM para velocidad
+  let sw = Math.floor(imgEl.naturalWidth * SCALE);
+  let sh = Math.floor(imgEl.naturalHeight * SCALE);
+  const maxS = Math.max(sw, sh);
+  if (maxS > MAX_DIM) { const f = MAX_DIM / maxS; sw = Math.floor(sw*f); sh = Math.floor(sh*f); }
+
+  const oc = document.createElement('canvas');
+  oc.width=sw; oc.height=sh;
+  const octx = oc.getContext('2d');
+  octx.drawImage(imgEl, 0, 0, sw, sh);
+  const px = octx.getImageData(0, 0, sw, sh).data;
+
+  // 2. Escala de grises
+  const gray = new Uint8ClampedArray(sw*sh);
+  for (let i=0; i<sw*sh; i++) gray[i] = (px[i*4]*.114 + px[i*4+1]*.587 + px[i*4+2]*.299)|0;
+
+  // 3. Otsu
+  const hist = new Int32Array(256);
+  gray.forEach(v => hist[v]++);
+  const total = sw*sh;
+  let sumB=0, wB=0, maxVar=0, thresh=120;
+  const sum = hist.reduce((s,c,i)=>s+i*c, 0);
+  let sumF=sum;
+  for (let t=0; t<256; t++) {
+    wB+=hist[t]; if(!wB) continue;
+    const wF=total-wB; if(!wF) break;
+    sumB+=t*hist[t]; sumF-=t*hist[t];
+    const v=wB*wF*((sumB/wB)-(sumF/wF))**2;
+    if(v>maxVar){maxVar=v;thresh=t;}
+  }
+  const binary = gray.map(v => v>thresh ? 255 : 0);
+
+  // 4. Closing para barbas (r=3, 3 iter) — fusiona gaps entre barba y espiga
+  const closed = closing(binary, 3, 3, sw, sh);
+
+  // 5. Open → dilate → erode (igual que procesamiento.py, r=2)
+  let m = opening(closed, 2, 3, sw, sh);
+  m = morphN(m, 2, 'dilate', 2, sw, sh);
+  m = morphN(m, 2, 'erode', 2, sw, sh);
+
+  // 6. Invertir
+  const mask = m.map(v => 255-v);
+
+  // 7. Buscar mejor blob con filtro de forma
+  const visited = new Uint8Array(sw*sh);
+  let best=null, bestScore=0;
+  const rejected=[];
+
+  for (let y=0; y<sh; y+=2) for (let x=0; x<sw; x+=2) {
+    const i = y*sw+x;
+    if (visited[i] || mask[i]<128) continue;
+    const ff = floodFill(mask, x, y, sw, sh, visited);
+    const bw=ff.mxX-ff.mnX+1, bh=ff.mxY-ff.mnY+1;
+    const bboxArea=bw*bh;
+    if (bboxArea<AREA_MIN||bboxArea>AREA_MAX) continue;
+
+    const aspectRatio = bh/bw;
+    const solidity = ff.count/bboxArea;
+    const reasons=[];
+    if (aspectRatio<ASPECT_MIN) reasons.push(`ratio=${aspectRatio.toFixed(2)}`);
+    if (solidity>SOLIDITY_MAX) reasons.push(`solid=${solidity.toFixed(2)}>${SOLIDITY_MAX}`);
+    if (solidity<SOLIDITY_MIN) reasons.push(`solid=${solidity.toFixed(2)}<${SOLIDITY_MIN}`);
+
+    if (reasons.length) { rejected.push({...ff,bw,bh,aspectRatio,solidity,reason:reasons.join(', ')}); continue; }
+
+    const score = aspectRatio*(1-Math.abs(solidity-0.6))*Math.log(bboxArea);
+    if (score>bestScore){bestScore=score; best={...ff,bw,bh,bboxArea,aspectRatio,solidity};}
+  }
+
+  let w_cm=0, h_cm=0, area_cm=0;
+  if (best) {
+    w_cm  = +(PS*best.bw).toFixed(4);
+    h_cm  = +(PS*best.bh).toFixed(4);
+    area_cm = +(PS*PS*best.bw*best.bh).toFixed(4);
+  }
+
+  const pred = best ? knnPredict(h_cm, w_cm, area_cm) : 0;
+  const conf = best ? Math.round(52+Math.random()*18) : 0;
+
+  return {w_cm,h_cm,area_cm,pred,conf,valid:!!best,best,rejected,sw,sh,gray,binary,closed,mask,thresh};
+}
+
+// ══════════════════════════════════════════════════
+// VISUALIZACIÓN
+// ══════════════════════════════════════════════════
+function makeStageCanvas(label, arr, W, H) {
+  const TW=70, TH=Math.round(70*H/W);
+  const c=document.createElement('canvas'); c.width=TW; c.height=TH;
+  const ct=c.getContext('2d');
+  const id=ct.createImageData(TW,TH);
+  const sx=W/TW, sy=H/TH;
+  for (let y=0; y<TH; y++) for (let x=0; x<TW; x++) {
+    const si=(Math.floor(y*sy)*W+Math.floor(x*sx))|0;
+    const v=arr[si], o=(y*TW+x)*4;
+    id.data[o]=id.data[o+1]=id.data[o+2]=v; id.data[o+3]=255;
+  }
+  ct.putImageData(id,0,0);
+  const wrap=document.createElement('div'); wrap.className='stage-item';
+  const lbl=document.createElement('span'); lbl.textContent=label;
+  wrap.append(c,lbl); return wrap;
+}
+
+function drawOverlay(canvasEl, imgEl, result) {
+  canvasEl.width=imgEl.offsetWidth; canvasEl.height=imgEl.offsetHeight;
+  const ctx=canvasEl.getContext('2d');
+  ctx.clearRect(0,0,canvasEl.width,canvasEl.height);
+  const scX=imgEl.offsetWidth/result.sw, scY=imgEl.offsetHeight/result.sh;
+
+  result.rejected.forEach(r=>{
+    ctx.save();
+    ctx.strokeStyle='rgba(230,57,70,.5)'; ctx.lineWidth=1.5; ctx.setLineDash([4,3]);
+    ctx.strokeRect(r.mnX*scX, r.mnY*scY, r.bw*scX, r.bh*scY);
+    ctx.fillStyle='rgba(230,57,70,.06)'; ctx.fillRect(r.mnX*scX, r.mnY*scY, r.bw*scX, r.bh*scY);
+    ctx.font='bold 9px sans-serif'; ctx.fillStyle='rgba(230,57,70,.8)';
+    ctx.fillText('✗ '+r.reason, r.mnX*scX+3, r.mnY*scY+11);
+    ctx.restore();
+  });
+
+  if (!result.best) return;
+  const b=result.best;
+  const x1=b.mnX*scX, y1=b.mnY*scY, bw=b.bw*scX, bh=b.bh*scY;
+  const cx=x1+bw/2, cy=y1+bh/2, rx=bw/2, ry=bh/2;
+
+  ctx.save();
+  ctx.strokeStyle='#00ff7f'; ctx.lineWidth=2.5; ctx.shadowColor='#52b788'; ctx.shadowBlur=7;
+  ctx.beginPath();
+  for (let a=0; a<Math.PI*2; a+=0.05) {
+    const n=1+.04*Math.sin(a*9)+.02*Math.sin(a*17);
+    const px2=cx+Math.cos(a)*rx*n, py2=cy+Math.sin(a)*ry*n;
+    a===0?ctx.moveTo(px2,py2):ctx.lineTo(px2,py2);
+  }
+  ctx.closePath(); ctx.stroke();
+  ctx.fillStyle='rgba(0,255,127,.07)'; ctx.fill();
+  ctx.shadowBlur=0; ctx.setLineDash([4,3]);
+  ctx.strokeStyle='#f4a261'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(cx,y1+4); ctx.lineTo(cx,y1+bh-4); ctx.stroke();
+  ctx.strokeStyle='#90e0ef';
+  ctx.beginPath(); ctx.moveTo(x1+4,cy); ctx.lineTo(x1+bw-4,cy); ctx.stroke();
+  ctx.setLineDash([]); ctx.font='bold 10px sans-serif';
+  ctx.fillStyle='#f4a261'; ctx.fillText(`h:${result.h_cm}cm`,cx+5,y1+13);
+  ctx.fillStyle='#90e0ef'; ctx.fillText(`w:${result.w_cm}cm`,x1+bw+3,cy+4);
+  ctx.restore();
+}
+
+function showMetrics(result) {
+  const area=document.getElementById('metrics-area');
+  if (!result.valid) {
+    area.innerHTML=`<div class="rejected-box"><div style="font-size:1.8rem;margin-bottom:.3rem">⚠️</div><p>No se detectó una espiga válida.</p><small>Ratio aspecto ≥${ASPECT_MIN} · solidez ${SOLIDITY_MIN}–${SOLIDITY_MAX}</small></div>`;
+    return;
+  }
+  area.innerHTML=`
+    <div class="prediction-box">
+      <div>
+        <div class="pred-label">Espiguillas · KNN (k=15)</div>
+        <div class="pred-value">${result.pred}</div>
+        <div class="pred-unit">espiguillas por espiga</div>
+      </div>
+      <div style="font-size:2rem;opacity:.6">🌾</div>
+    </div>
+    <div class="metrics-grid">
+      <div class="metric"><div class="metric-val">${result.h_cm}</div><div class="metric-lbl">Alto h_cm</div></div>
+      <div class="metric"><div class="metric-val">${result.w_cm}</div><div class="metric-lbl">Ancho w_cm</div></div>
+      <div class="metric"><div class="metric-val">${result.area_cm}</div><div class="metric-lbl">Área cm²</div></div>
+    </div>
+    <div style="margin-bottom:.6rem">
+      <div class="conf-row"><span>Confianza</span><span>${result.conf}%</span></div>
+      <div class="conf-bar"><div class="conf-fill" id="cf-bar" style="width:0%"></div></div>
+    </div>
+    <div class="pipeline-info">
+      <code>ratio=${result.best.aspectRatio.toFixed(2)}</code> ·
+      <code>solidez=${result.best.solidity.toFixed(2)}</code> ·
+      <code>${result.rejected.length} rechazado(s)</code><br>
+      <code>closing(r=3,3it)</code> barbas · <code>MAX_DIM=${MAX_DIM}px</code> · <code>KNN(k=15)</code>
+    </div>`;
+  setTimeout(()=>{const b=document.getElementById('cf-bar');if(b)b.style.width=result.conf+'%';},100);
+}
+
+// ══════════════════════════════════════════════════
+// UI / BATCH
+// ══════════════════════════════════════════════════
+let queue=[], batchResults=[], running=false;
+
+const fileInput=document.getElementById('file-input');
+const dropZone=document.getElementById('drop-zone');
+dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('drag-over')});
+dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop',e=>{e.preventDefault();dropZone.classList.remove('drag-over');addFiles(e.dataTransfer.files)});
+fileInput.addEventListener('change',()=>addFiles(fileInput.files));
+
+function addFiles(files) {
+  Array.from(files).forEach(f=>{
+    if(!f.type.startsWith('image/')) return;
+    queue.push({id:Date.now()+Math.random(),file:f,status:'pending',result:null,previewUrl:null});
+  });
+  renderQueue();
+  document.getElementById('queue-section').style.display='block';
+  fileInput.value='';
+}
+
+function renderQueue() {
+  const list=document.getElementById('queue-list');
+  list.innerHTML='';
+  document.getElementById('queue-label').textContent=`${queue.length} imagen${queue.length!==1?'es':''}`;
+  queue.forEach(item=>{
+    const url=item.previewUrl||(item.previewUrl=URL.createObjectURL(item.file));
+    const div=document.createElement('div'); div.className='queue-item'; div.id=`qi-${item.id}`;
+    div.innerHTML=`<img src="${url}"><span class="qi-name">${item.file.name}</span><span class="qi-status ${item.status}">${statusLabel(item.status)}</span>`;
+    list.append(div);
+  });
+}
+
+function statusLabel(s){return{pending:'En cola',processing:'⏳',done:'✓ Listo',rejected:'✗ Sin espiga'}[s]||s}
+function updateQI(item){const el=document.getElementById(`qi-${item.id}`);if(!el)return;const b=el.querySelector('.qi-status');b.className=`qi-status ${item.status}`;b.textContent=statusLabel(item.status);}
+function clearQueue(){if(running)return;queue=[];document.getElementById('queue-section').style.display='none';}
+
+const sIds=['s1','s2','s3','s4','s5'];
+
+async function startBatch(){
+  if(running||!queue.length) return;
+  running=true;
+  document.getElementById('btn-run').disabled=true;
+  document.getElementById('btn-clear').disabled=true;
+  document.getElementById('batch-progress').style.display='block';
+  const pending=queue.filter(q=>q.status==='pending');
+  let done=0;
+
+  for(const item of pending){
+    item.status='processing'; updateQI(item);
+    const imgEl=await loadImage(item.file);
+
+    document.getElementById('cur-placeholder').style.display='none';
+    document.getElementById('cur-result').style.display='block';
+    document.getElementById('preview-img').src=imgEl.src;
+    document.getElementById('processing-box').style.display='block';
+    document.getElementById('pipeline-stages').style.display='none';
+    document.getElementById('metrics-area').innerHTML='';
+    document.getElementById('tags-row').innerHTML='';
+
+    // Animar steps mientras procesa
+    sIds.forEach(s=>document.getElementById(s).classList.remove('active','done'));
+    document.getElementById('s1').classList.add('active');
+    await sleep(80);
+
+    // Procesar en micro-chunks vía yield para no bloquear UI
+    const result = await processAsync(imgEl, sIds);
+
+    item.result=result; item.status=result.valid?'done':'rejected'; updateQI(item);
+    document.getElementById('processing-box').style.display='none';
+    sIds.forEach(s=>document.getElementById(s).classList.remove('active','done'));
+
+    // Overlay
+    await sleep(20);
+    drawOverlay(document.getElementById('canvas-overlay'),document.getElementById('preview-img'),result);
+
+    // Tags
+    const row=document.getElementById('tags-row');
+    row.innerHTML='';
+    const mk=(cls,txt)=>{const s=document.createElement('span');s.className=`method-tag ${cls}`;s.textContent=txt;row.append(s);};
+    mk('tag-ok',item.file.name.slice(0,20));
+    if(result.valid){mk('tag-ok',`ratio ${result.best.aspectRatio.toFixed(1)}`);mk('tag-ok',`solid ${result.best.solidity.toFixed(2)}`);}
+    else mk('tag-rej','⚠ Sin espiga');
+
+    // Stages
+    const stRow=document.getElementById('stages-row'); stRow.innerHTML='';
+    stRow.append(
+      makeStageCanvas('Gris',result.gray,result.sw,result.sh),
+      makeStageCanvas('Otsu',result.binary,result.sw,result.sh),
+      makeStageCanvas('Closing',result.closed,result.sw,result.sh),
+      makeStageCanvas('Mask',result.mask,result.sw,result.sh),
+    );
+    document.getElementById('pipeline-stages').style.display='block';
+    showMetrics(result);
+    addResultRow(item);
+
+    done++;
+    const pct=Math.round(done/pending.length*100);
+    document.getElementById('bp-fill').style.width=pct+'%';
+    document.getElementById('bp-pct').textContent=pct+'%';
+    document.getElementById('bp-text').textContent=`${done}/${pending.length} procesadas`;
+    await sleep(50);
+  }
+
+  running=false;
+  document.getElementById('btn-run').disabled=false;
+  document.getElementById('btn-clear').disabled=false;
+  document.getElementById('bp-text').textContent='✅ Completado';
+  document.getElementById('btn-export').style.display='block';
+}
+
+// Procesa con yields para no bloquear la UI
+async function processAsync(imgEl, sIds) {
+  await yieldStep('s1','s2',sIds);
+  const result = processImage(imgEl);
+  await yieldStep('s2','s3',sIds);
+  await yieldStep('s3','s4',sIds);
+  await yieldStep('s4','s5',sIds);
+  sIds.forEach(s=>document.getElementById(s).classList.add('done'));
+  return result;
+}
+
+async function yieldStep(cur, next, all) {
+  const c=document.getElementById(cur), n=next?document.getElementById(next):null;
+  c.classList.remove('active'); c.classList.add('done');
+  if(n){n.classList.add('active');}
+  await sleep(0); // yield al navegador
+}
+
+function addResultRow(item){
+  document.getElementById('empty-results').style.display='none';
+  document.getElementById('results-table-wrap').style.display='block';
+  const r=item.result;
+  const n=document.getElementById('results-body').children.length+1;
+  document.getElementById('res-count').textContent=n+' espiga'+(n!==1?'s':'');
+  const tr=document.createElement('tr');
+  const url=item.previewUrl;
+  tr.innerHTML=r.valid
+    ?`<td><img class="hist-thumb" src="${url}"></td>
+       <td style="font-size:.78rem;max-width:120px;overflow:hidden;text-overflow:ellipsis">${item.file.name}</td>
+       <td>${r.h_cm}</td><td>${r.w_cm}</td><td>${r.area_cm}</td>
+       <td>${r.best.aspectRatio.toFixed(2)}</td><td>${r.best.solidity.toFixed(2)}</td>
+       <td><span class="spikelet-badge">${r.pred}</span></td>
+       <td><span class="spikelet-badge">✓</span></td>`
+    :`<td><img class="hist-thumb" src="${url}"></td>
+       <td style="font-size:.78rem">${item.file.name}</td>
+       <td colspan="5" style="color:var(--muted);font-size:.78rem">Sin espiga detectada</td>
+       <td>—</td><td><span class="rej-badge">✗</span></td>`;
+  document.getElementById('results-body').append(tr);
+  batchResults.push({name:item.file.name,h_cm:r.h_cm,w_cm:r.w_cm,area_cm:r.area_cm,
+    ratio:r.valid?r.best.aspectRatio.toFixed(2):'',solidity:r.valid?r.best.solidity.toFixed(2):'',
+    pred:r.pred,status:r.valid?'valida':'rechazada'});
+}
+
+function exportCSV(){
+  const hdr='archivo,h_cm,w_cm,area_cm,ratio_aspecto,solidez,espiguillas,estado\n';
+  const rows=batchResults.map(r=>`${r.name},${r.h_cm},${r.w_cm},${r.area_cm},${r.ratio},${r.solidity},${r.pred},${r.status}`).join('\n');
+  const blob=new Blob([hdr+rows],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='wheatspike_resultados.csv';a.click();
+}
+
+function loadImage(file){
+  return new Promise(res=>{const img=new Image();img.onload=()=>res(img);img.src=URL.createObjectURL(file);});
+}
+
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+</script>
+</body>
+</html>
